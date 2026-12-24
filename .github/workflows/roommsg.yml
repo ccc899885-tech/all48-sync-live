@@ -1,0 +1,38 @@
+name: roommsg
+
+# 房间/直播弹幕全量留档（2026-12-09）
+# 每 10 分钟拉当前在播直播间的聊天室弹幕，按小时写 R2 room:msg:<YYYYMMDDHH>。
+# 不依赖本机常驻；历史由 roommsg-backfill.mjs 单独补。
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: roommsg
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: install deps
+        run: |
+          if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm i --no-audit --no-fund; fi
+
+      - name: sync room msgs
+        env:
+          POCKET48_TOKEN: ${{ secrets.POCKET48_TOKEN }}
+          INGEST_TOKEN: ${{ secrets.INGEST_TOKEN }}
+          SITE_URL: https://all48-archive.yqz-tansy.workers.dev
+          PAGES: '4'
+          MAX_ROOMS: '60'
+        run: node roommsg-sync.mjs
